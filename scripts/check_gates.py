@@ -4,8 +4,9 @@
 Checks:
   - skills/*/SKILL.md YAML frontmatter (name, description)
   - frozen spec content_hash matches canonical bytes
-  - implementation paths are covered by a frozen spec
+  - gated paths are covered by a frozen spec that already exists on the base
   - intents/specs/plans/audits are append-only versus a git base
+  - CI still runs the checker with full history
 """
 
 from __future__ import annotations
@@ -13,13 +14,19 @@ from __future__ import annotations
 import argparse
 import hashlib
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 ARTIFACT_DIRS = ("intents", "specs", "plans", "audits")
-IMPLEMENTATION_PREFIXES = ("scripts/", "src/")
+# Gated paths require a frozen covering spec. Everything else is exempt
+# (README, DESIGN, LICENSE, CONSTITUTION, AGENTS, examples, tests, etc.).
+GATED_PREFIXES = ("scripts/", "src/", "skills/", ".github/workflows/")
+GATED_FILES = ("pyproject.toml",)
+IMPLEMENTATION_PREFIXES = GATED_PREFIXES  # backward-compatible alias
 MIN_DESCRIPTION_LEN = 40
+CI_WORKFLOW_REL = ".github/workflows/ci.yml"
 
 
 class GateError(Exception):
@@ -103,10 +110,8 @@ def _scalar(value: str):
         if not inner:
             return []
         return [_scalar(part.strip()) for part in inner.split(",")]
-    try:
+    if re.fullmatch(r"-?\d+", value) and len(value.lstrip("-")) < 16:
         return int(value)
-    except ValueError:
-        pass
     return value
 
 
@@ -232,7 +237,9 @@ def frozen_specs(root: Path) -> list[tuple[Path, dict]]:
 
 def is_implementation_path(path: str) -> bool:
     posix = path.replace("\\", "/")
-    return posix.startswith(IMPLEMENTATION_PREFIXES)
+    if posix in GATED_FILES:
+        return True
+    return posix.startswith(GATED_PREFIXES)
 
 
 def path_matches_glob(path: str, pattern: str) -> bool:
@@ -324,6 +331,22 @@ def git_name_status(root: Path, base: str, head: str) -> list[tuple[str, str, st
     return rows
 
 
+def _rev_parse(root: Path, rev: str) -> str | None:
+    result = subprocess.run(
+        ["git", "rev-parse", "--verify", rev],
+        cwd=root,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip()
+
+
+def _is_zero_sha(value: str) -> bool:
+    return bool(value) and set(value) <= {"0"}
+
+
 def detect_base(root: Path) -> str | None:
     explicit = os.environ.get("GATES_BASE")
     if explicit:
@@ -331,43 +354,139 @@ def detect_base(root: Path) -> str | None:
     base_ref = os.environ.get("GITHUB_BASE_REF")
     if base_ref:
         return f"origin/{base_ref}"
-    # Prefer origin/main when we are not that commit.
-    probe = subprocess.run(
-        ["git", "rev-parse", "--verify", "origin/main"],
+    before = os.environ.get("GATES_PUSH_BEFORE", "")
+    if before and not _is_zero_sha(before) and _rev_parse(root, before):
+        return before
+    origin = _rev_parse(root, "origin/main")
+    head = _rev_parse(root, "HEAD")
+    if origin and head and origin != head:
+        return "origin/main"
+    parent = _rev_parse(root, "HEAD~1")
+    if parent:
+        return "HEAD~1"
+    return None
+
+
+def git_show(root: Path, rev: str, path: str) -> str | None:
+    result = subprocess.run(
+        ["git", "show", f"{rev}:{path}"],
         cwd=root,
         capture_output=True,
         text=True,
     )
-    if probe.returncode != 0:
+    if result.returncode != 0:
         return None
-    return "origin/main"
+    return result.stdout
 
 
-def run_all(root: Path) -> list[str]:
+def spec_frozen_at(root: Path, spec_rel: str, rev: str) -> bool:
+    text = git_show(root, rev, spec_rel)
+    if text is None:
+        return False
+    try:
+        fields, _, _ = parse_frontmatter(text)
+    except GateError:
+        return False
+    return fields.get("status") == "frozen"
+
+
+def covering_specs(root: Path, path: str) -> list[Path]:
+    covering: list[Path] = []
+    for spec_path, fields in frozen_specs(root):
+        covers = fields.get("covers") or []
+        if isinstance(covers, str):
+            covers = [covers]
+        if any(path_matches_glob(path, glob) for glob in covers):
+            covering.append(spec_path)
+    return covering
+
+
+def check_spec_frozen_on_base(
+    root: Path, changed_files: list[str], base: str
+) -> list[str]:
+    errors: list[str] = []
+    for path in changed_files:
+        if not is_implementation_path(path):
+            continue
+        covering = covering_specs(root, path)
+        if not covering:
+            continue
+        if any(
+            spec_frozen_at(root, spec.relative_to(root).as_posix(), base)
+            for spec in covering
+        ):
+            continue
+        errors.append(
+            f"{path}: covering spec must already be frozen on base {base} "
+            "(a spec may not land in the same change as the code it covers)"
+        )
+    return errors
+
+
+def check_workflow_integrity(
+    root: Path, changed_files: list[str] | None = None
+) -> list[str]:
+    changed = [f.replace("\\", "/") for f in (changed_files or [])]
+    workflow_touched = any(f.startswith(".github/workflows/") for f in changed)
+    path = root / CI_WORKFLOW_REL
+    if not path.is_file():
+        if workflow_touched:
+            return [
+                f"{CI_WORKFLOW_REL}: merge-gate workflow is missing; "
+                "removing it is a gate failure"
+            ]
+        return []
+    text = path.read_text(encoding="utf-8")
+    errors: list[str] = []
+    if "check_gates.py" not in text:
+        errors.append(
+            f"{CI_WORKFLOW_REL}: must invoke scripts/check_gates.py"
+        )
+    if not re.search(r"fetch-depth:\s*['\"]?0['\"]?", text):
+        errors.append(
+            f"{CI_WORKFLOW_REL}: must checkout with fetch-depth: 0"
+        )
+    if "pytest" not in text:
+        errors.append(f"{CI_WORKFLOW_REL}: must run pytest")
+    return errors
+
+
+def in_github_actions() -> bool:
+    return os.environ.get("GITHUB_ACTIONS") == "true"
+
+
+def missing_base_error() -> str:
+    return (
+        "no resolvable git base for append-only/coverage gates; "
+        "set --base / GATES_BASE, or pass --allow-missing-base for local runs "
+        "(opt-out is ignored in GitHub Actions)"
+    )
+
+
+def run_all(root: Path, *, allow_missing_base: bool = False) -> list[str]:
     errors: list[str] = []
     errors.extend(check_skills(root))
     errors.extend(check_frozen_hashes(root))
+    if in_github_actions():
+        allow_missing_base = False
     base = detect_base(root)
-    if base:
+    rows: list[tuple[str, str, str | None]] = []
+    changed: list[str] = []
+    if not base:
+        if not allow_missing_base:
+            errors.append(missing_base_error())
+    else:
         try:
             rows = git_name_status(root, base, "HEAD")
         except GateError as exc:
-            # First commit / missing history: skip diff gates.
-            if "unknown revision" in str(exc).lower() or "bad revision" in str(
-                exc
-            ).lower():
-                rows = []
-            else:
-                errors.append(str(exc))
-                rows = []
+            errors.append(str(exc) or "git diff failed against base")
+            rows = []
         errors.extend(check_append_only(rows))
-        changed = []
-        for status, path, new_path in rows:
-            if new_path:
-                changed.append(new_path)
-            else:
-                changed.append(path)
+        for _status, path, new_path in rows:
+            changed.append(new_path or path)
         errors.extend(check_implementation_coverage(root, changed))
+        errors.extend(check_spec_frozen_on_base(root, changed, base))
+    errors.extend(check_workflow_integrity(root, changed))
     return errors
 
 
@@ -394,10 +513,17 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="explicit changed files for coverage (tests)",
     )
+    parser.add_argument(
+        "--allow-missing-base",
+        action="store_true",
+        help="local only: skip diff gates when no git base can be resolved",
+    )
     args = parser.parse_args(argv)
     root = (args.root or repo_root()).resolve()
     if args.base:
         os.environ["GATES_BASE"] = args.base
+    if args.allow_missing_base:
+        os.environ["GATES_ALLOW_MISSING_BASE"] = "1"
 
     try:
         if args.command == "hash":
@@ -412,8 +538,11 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "append-only":
             base = detect_base(root)
             if not base:
-                print("no git base; skipping append-only")
-                return 0
+                if args.allow_missing_base and not in_github_actions():
+                    print("no git base; skipping append-only")
+                    return 0
+                print(missing_base_error(), file=sys.stderr)
+                return 1
             errors = check_append_only(git_name_status(root, base, "HEAD"))
         elif args.command == "coverage":
             if args.changed is not None:
@@ -421,13 +550,17 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 base = detect_base(root)
                 if not base:
-                    print("no git base; skipping coverage")
-                    return 0
+                    if args.allow_missing_base and not in_github_actions():
+                        print("no git base; skipping coverage")
+                        return 0
+                    print(missing_base_error(), file=sys.stderr)
+                    return 1
                 rows = git_name_status(root, base, "HEAD")
                 changed = [new or path for _, path, new in rows]
                 errors = check_implementation_coverage(root, changed)
+                errors.extend(check_spec_frozen_on_base(root, changed, base))
         else:
-            errors = run_all(root)
+            errors = run_all(root, allow_missing_base=args.allow_missing_base)
     except GateError as exc:
         print(exc, file=sys.stderr)
         return 1

@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "REPLACE_ME"
+version = "0.1.0"
+description = "REPLACE_ME"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+# Empty discovery: skill dirs / tests / scripts are not import packages.
+# Without this, `pip install -e ".[dev]"` fails with
+# "Multiple top-level packages discovered in a flat-layout".
+[tool.setuptools]
+packages = []
+py-modules = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["scripts"]

@@ -20,4 +20,6 @@ jobs:
       - name: Tests
         run: python -m pytest
       - name: Merge gates
+        env:
+          GATES_PUSH_BEFORE: ${{ github.event.before }}
         run: python scripts/check_gates.py
