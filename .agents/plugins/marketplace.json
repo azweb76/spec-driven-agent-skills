@@ -1,0 +1,23 @@
+{
+  "name": "spec-driven-agent-skills",
+  "interface": {
+    "displayName": "Spec-driven agent skills"
+  },
+  "plugins": [
+    {
+      "name": "spec-driven-agent-skills",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools",
+      "interface": {
+        "displayName": "Spec-driven agent skills"
+      }
+    }
+  ]
+}

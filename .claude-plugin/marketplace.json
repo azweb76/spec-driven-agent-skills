@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "spec-driven-agent-skills",
+  "owner": {
+    "name": "Dan Clayton",
+    "url": "https://github.com/azweb76"
+  },
+  "description": "Skill pack for a strict spec-driven development workflow: intent, spec, plan, implement, audit, and repo bootstrap.",
+  "version": "0.1.0",
+  "metadata": {
+    "description": "Skill pack for a strict spec-driven development workflow: intent, spec, plan, implement, audit, and repo bootstrap.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "spec-driven-agent-skills",
+      "source": "./",
+      "description": "Six spec-driven agent skills: intent-capture, spec-authoring, planning, implementation, audit, and ai-native-bootstrap.",
+      "version": "0.1.0",
+      "license": "MIT",
+      "homepage": "https://github.com/azweb76/spec-driven-agent-skills",
+      "repository": "https://github.com/azweb76/spec-driven-agent-skills",
+      "keywords": [
+        "spec-driven",
+        "tdd",
+        "skills",
+        "agents",
+        "intent",
+        "audit"
+      ]
+    }
+  ]
+}

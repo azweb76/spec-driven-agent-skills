@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "spec-driven-agent-skills",
+  "version": "0.1.0",
+  "description": "Six spec-driven agent skills: intent-capture, spec-authoring, planning, implementation, audit, and ai-native-bootstrap.",
+  "author": {
+    "name": "Dan Clayton",
+    "url": "https://github.com/azweb76"
+  },
+  "homepage": "https://github.com/azweb76/spec-driven-agent-skills",
+  "repository": "https://github.com/azweb76/spec-driven-agent-skills",
+  "license": "MIT",
+  "keywords": [
+    "spec-driven",
+    "tdd",
+    "skills",
+    "agents",
+    "intent",
+    "audit"
+  ]
+}

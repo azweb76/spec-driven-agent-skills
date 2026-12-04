@@ -1,0 +1,28 @@
+{
+  "name": "spec-driven-agent-skills",
+  "version": "0.1.0",
+  "description": "Six spec-driven agent skills: intent-capture, spec-authoring, planning, implementation, audit, and ai-native-bootstrap.",
+  "author": {
+    "name": "Dan Clayton",
+    "url": "https://github.com/azweb76"
+  },
+  "homepage": "https://github.com/azweb76/spec-driven-agent-skills",
+  "repository": "https://github.com/azweb76/spec-driven-agent-skills",
+  "license": "MIT",
+  "keywords": [
+    "spec-driven",
+    "tdd",
+    "skills",
+    "agents",
+    "intent",
+    "audit"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Spec-driven agent skills",
+    "shortDescription": "Intent, spec, plan, implement, audit",
+    "developerName": "Dan Clayton",
+    "category": "Developer Tools",
+    "websiteURL": "https://github.com/azweb76/spec-driven-agent-skills"
+  }
+}
