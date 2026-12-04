@@ -34,10 +34,16 @@ CI (`scripts/check_gates.py` and `.github/workflows/ci.yml`) enforces:
 - Every `skills/*/SKILL.md` has valid YAML frontmatter (`name`, `description`).
 - `name` matches the skill directory.
 - Frozen specs have a `content_hash` that matches canonical content.
-- Implementation paths (`scripts/`, application `src/` if present) cannot
-  change unless a frozen spec **covers** those paths.
+- Gated paths (`scripts/`, `src/`, `skills/`, `.github/workflows/`,
+  `pyproject.toml`) cannot change unless a frozen spec **covers** those
+  paths **and** that spec was already frozen on the git base.
 - Committed files under `intents/`, `specs/`, `plans/`, `audits/` are never
   modified or deleted in a commit; only added.
+- The CI workflow still runs pytest and `scripts/check_gates.py` with
+  `fetch-depth: 0`.
+
+CI does not enforce TDD-first or author/auditor isolation; those stay in
+this file and `CONSTITUTION.md`.
 
 ## Implementation constraints
 

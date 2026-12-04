@@ -19,8 +19,10 @@ organization loses a shared, testable account of what “done” means.
 ## 2. The proposed solution
 
 A **six-skill append-only chain**. Each skill's output is the next skill's
-only input. **No skill may modify an artifact owned by an earlier skill.**
-A change in meaning is a new versioned file, never an in-place edit.
+primary input; later skills also read the frozen spec (planning quotes it,
+implementation is graded against it, audit receives spec plus diff).
+**No skill may modify an artifact owned by an earlier skill.** A change in
+meaning is a new versioned file, never an in-place edit.
 
 | Order | Skill | Role |
 |------:|-------|------|
@@ -50,14 +52,18 @@ the spec. It never rewrites it.
 
 ### Implementation
 
-**TDD is enforced.** A **fresh subagent** runs each task. **CI is the only
-merge gate.**
+**TDD is required by the constitution and by skill instructions, not by a
+mechanical CI check.** CI cannot tell whether a failing test existed before
+production code. A **fresh subagent** per task is likewise a process rule.
+**CI merge gates** (tests plus `scripts/check_gates.py`) are the automated
+merge checks; they do not replace audit or human sampling.
 
 ### Audit
 
-A **separate reviewer model** receives **only the frozen spec and the
-diff**, never session history. A **human samples** for judgment calls no
-test can express.
+A **separate reviewer model** is instructed to receive **the frozen spec
+and the diff**, never session history. Isolation of author and auditor is
+a process rule; the gate script does not verify who wrote the spec or the
+audit. A **human samples** for judgment calls no test can express.
 
 ### Bootstrap (once per repo)
 

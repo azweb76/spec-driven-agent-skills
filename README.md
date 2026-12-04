@@ -136,7 +136,8 @@ This pack follows its own rules:
 - [`AGENTS.md`](AGENTS.md) — first file an agent reads
 - [`CONSTITUTION.md`](CONSTITUTION.md) — non-negotiables
 - [`intents/2026-12-04-merge-gates.md`](intents/2026-12-04-merge-gates.md)
-- [`specs/merge-gates.v1.md`](specs/merge-gates.v1.md) (frozen)
+- [`specs/merge-gates.v1.md`](specs/merge-gates.v1.md) (frozen; superseded)
+- [`specs/merge-gates.v2.md`](specs/merge-gates.v2.md) (frozen)
 - [`plans/merge-gates.v1.md`](plans/merge-gates.v1.md)
 - Gate script: [`scripts/check_gates.py`](scripts/check_gates.py)
 - CI: [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
@@ -144,16 +145,40 @@ This pack follows its own rules:
 A complete walkthrough of one feature, including an audit finding that
 produced a new spec version, lives in [`examples/title-slug/`](examples/title-slug/).
 
+## What CI actually enforces
+
+Merge gates (`scripts/check_gates.py`) check skill frontmatter, frozen
+spec hashes, append-only artifacts, coverage for gated paths, that a
+covering spec already exists on the git base, and that `.github/workflows/ci.yml`
+still runs pytest and the checker with `fetch-depth: 0`.
+
+They do **not** enforce:
+
+- tests written before production code (TDD-first)
+- spec author isolated from the builder
+- auditor isolated from the builder's session
+
+Those remain constitution and skill instructions. Gated paths are
+`scripts/`, `src/`, `skills/`, `.github/workflows/`, and `pyproject.toml`.
+Pure docs (`README.md`, `DESIGN.md`, `LICENSE`, `CONSTITUTION.md`,
+`AGENTS.md`, `examples/`, `tests/`) are exempt from coverage.
+
+On a push, pass `GATES_PUSH_BEFORE` (GitHub `github.event.before`) so the
+diff is the pushed commits. A missing base fails the job. Locally you may
+pass `--allow-missing-base`; that flag is ignored when `GITHUB_ACTIONS=true`.
+
 ## Local checks
 
 ```bash
 python -m pip install -e ".[dev]"
 python -m pytest
 python scripts/check_gates.py
-python scripts/check_gates.py hash specs/merge-gates.v1.md
+python scripts/check_gates.py hash specs/merge-gates.v2.md
 ```
 
-Requires Python 3.11+.
+Requires Python 3.11+. The editable install needs setuptools 77+ (declared
+in `[build-system]`) and empty `[tool.setuptools] packages` so skill
+directories are not treated as Python packages.
 
 ## License
 
