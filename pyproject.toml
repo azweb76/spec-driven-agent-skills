@@ -1,14 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "spec-driven-agent-skills"
 version = "0.1.0"
 description = "Skill pack for a strict spec-driven development workflow"
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
 authors = [{ name = "Dan Clayton" }]
 requires-python = ">=3.11"
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
+
+# Skill dirs, tests, and scripts are not import packages. Empty discovery
+# stops setuptools from erroring with "Multiple top-level packages discovered
+# in a flat-layout" on `pip install -e ".[dev]"`.
+[tool.setuptools]
+packages = []
+py-modules = []
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
