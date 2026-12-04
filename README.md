@@ -85,49 +85,126 @@ flowchart LR
 
 ## Install
 
-This repository **is** the pack. Copy or symlink the skill directories into
-the agent runtime you use.
+This repository is a **Claude Code plugin marketplace**, a **Codex plugin
+marketplace**, and a **skill collection** (`skills/<name>/SKILL.md`). All
+six skills live in one `skills/` tree; there are no duplicate copies.
 
-### Claude Code (`.claude/skills`)
+Marketplace name: **`spec-driven-agent-skills`**. Plugin name:
+**`spec-driven-agent-skills`**. After install, run `ai-native-bootstrap`
+**once** on the target repo, then start every change at `intent-capture`.
 
-Project-local (committed, shared with the team):
+### Claude Code (plugin marketplace)
+
+In a session:
+
+```text
+/plugin marketplace add azweb76/spec-driven-agent-skills
+/plugin install spec-driven-agent-skills@spec-driven-agent-skills
+```
+
+From a terminal:
+
+```bash
+claude plugin marketplace add azweb76/spec-driven-agent-skills
+claude plugin install spec-driven-agent-skills@spec-driven-agent-skills
+```
+
+Claude Code discovers each `skills/<name>/SKILL.md` (frontmatter `name` and
+`description`) from the plugin root.
+
+### Codex CLI (plugin marketplace)
+
+```bash
+codex plugin marketplace add azweb76/spec-driven-agent-skills
+codex plugin marketplace add azweb76/spec-driven-agent-skills --ref main
+codex plugin add spec-driven-agent-skills@spec-driven-agent-skills
+```
+
+The Codex catalog is `.agents/plugins/marketplace.json`. The plugin
+manifest is `.codex-plugin/plugin.json` with `"skills": "./skills/"`.
+
+### APM (Agent Package Manager)
+
+Install the whole collection into detected harnesses:
+
+```bash
+apm install azweb76/spec-driven-agent-skills
+```
+
+Pin a git ref (`#<ref>` is a tag, branch, or SHA):
+
+```bash
+apm install azweb76/spec-driven-agent-skills#main
+```
+
+Install one skill:
+
+```bash
+apm install azweb76/spec-driven-agent-skills --skill intent-capture
+```
+
+Declare it in a project's `apm.yml`:
+
+```yaml
+dependencies:
+  apm:
+    - git: azweb76/spec-driven-agent-skills
+      ref: main
+      skills:
+        - intent-capture
+        - spec-authoring
+        - planning
+        - implementation
+        - audit
+        - ai-native-bootstrap
+      targets: [claude, codex, cursor]
+```
+
+Register this repo as an APM marketplace, then install the plugin by name:
+
+```bash
+apm marketplace add azweb76/spec-driven-agent-skills
+apm install spec-driven-agent-skills@spec-driven-agent-skills
+```
+
+Pin the catalog with `#ref` or `--ref` (for example
+`apm marketplace add azweb76/spec-driven-agent-skills#main`).
+
+Codex native registration (user scope, Codex CLI 0.163.0+):
+
+```bash
+apm install -g azweb76/spec-driven-agent-skills --target codex
+```
+
+### Manual copy (Claude Code, Cursor, Codex skills dirs)
+
+Project-local Claude Code:
 
 ```bash
 mkdir -p .claude/skills
-# from this pack:
 cp -R skills/* .claude/skills/
-# or: ln -s "$(pwd)/skills/intent-capture" .claude/skills/intent-capture
-# (repeat per skill)
 ```
 
-User-global:
+User-global Claude Code:
 
 ```bash
 mkdir -p ~/.claude/skills
 cp -R /path/to/spec-driven-agent-skills/skills/* ~/.claude/skills/
 ```
 
-Claude Code loads `SKILL.md` frontmatter (`name`, `description`) to decide
-when to apply a skill.
-
-### Cursor (`.cursor/skills`)
-
-Project-local:
+Project-local Cursor:
 
 ```bash
 mkdir -p .cursor/skills
 cp -R skills/* .cursor/skills/
 ```
 
-User-global (Cursor skills directory):
+User-global Cursor:
 
 ```bash
 mkdir -p ~/.cursor/skills
 cp -R /path/to/spec-driven-agent-skills/skills/* ~/.cursor/skills/
 ```
-
-After install, run `ai-native-bootstrap` **once** on the target repo, then
-start every change at `intent-capture`.
 
 ## Dogfooding
 
