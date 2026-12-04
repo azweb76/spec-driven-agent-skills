@@ -1,0 +1,15 @@
+[project]
+name = "spec-driven-agent-skills"
+version = "0.1.0"
+description = "Skill pack for a strict spec-driven development workflow"
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Dan Clayton" }]
+requires-python = ">=3.11"
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["scripts"]
